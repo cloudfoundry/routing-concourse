@@ -71,6 +71,12 @@ There are two types of credentials used with this deployment:
   - Terraform stores these values in its state and generates `.concourse.env`, deployed to `/concourse/.concourse.env` on the VM for Docker Compose.
 - Pipeline credentials, such as GCP service-account keys used by `haproxy-boshrelease`, are maintained separately in the team's Vault. When the pipeline is uploaded with `--load-vars-from vars.yml`, `fly` substitutes those values into the pipeline configuration and Concourse stores that configuration in PostgreSQL. After rotating the GCP keys and updating `ci/vars.yml`, the remaining deployment step is to **re-upload the affected pipeline**.
 
+### Pipeline credentials
+
+GCP service-account keys can be [disabled and re-enabled with `gcloud`](https://cloud.google.com/iam/docs/keys-disable-enable), although the Cloud Console does not offer this option.
+
+To test replacement keys without deleting the old ones: re-upload pipeline with the new key, disable old keys, then run a build that exercises the affected GCP operations.
+
 # Operations
 
 Sections below describe most common operations and how to execute them. In general, scripts are idempotent and if there is any failure due to external factors (e.g. race conditions, services not being ready within expected timeouts etc.), you can simply terraform apply again to re-run scripts and re-apply changes.
