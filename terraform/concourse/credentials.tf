@@ -9,6 +9,16 @@ resource "random_password" "concourse_admin" {
   special = false
 }
 
+resource "random_password" "concourse_client_secret" {
+  length  = 64
+  special = false
+}
+
+resource "random_password" "concourse_tsa_client_secret" {
+  length  = 64
+  special = false
+}
+
 resource "local_sensitive_file" "concourse_env" {
   lifecycle {
     precondition {
@@ -20,11 +30,24 @@ resource "local_sensitive_file" "concourse_env" {
   content  = <<-ENV
     CONCOURSE_POSTGRES_PASSWORD=${random_password.postgres.result}
     CONCOURSE_ADMIN_PWD=${random_password.concourse_admin.result}
+    CONCOURSE_CLIENT_SECRET=${random_password.concourse_client_secret.result}
+    CONCOURSE_TSA_CLIENT_SECRET=${random_password.concourse_tsa_client_secret.result}
     CONCOURSE_EXTERNAL_URL=https://${var.hostname}.${var.dns_zone_fqdn}
     CONCOURSE_GITHUB_CLIENT_ID=${local.git_client_id}
     CONCOURSE_GITHUB_CLIENT_SECRET=${local.git_client_secret}
   ENV
   filename = "${path.module}/.concourse.env"
+  file_permission = "0600"
+}
+
+# Export only the two new credentials for a targeted update of an existing VM.
+output "concourse_oauth_secrets" {
+  value = {
+    CONCOURSE_CLIENT_SECRET     = random_password.concourse_client_secret.result
+    CONCOURSE_TSA_CLIENT_SECRET = random_password.concourse_tsa_client_secret.result
+  }
+  description = "Explicit OAuth client secrets for the web and TSA components."
+  sensitive   = true
 }
 
 # Below construct retrieves last used variable value from my own remote state

@@ -63,7 +63,19 @@ There is a special operations parameter - terraform variable `force_new_cert`. S
 
 ## Credential handling
 
-There are two types of credentials used with this deployment. Concourse admin and postgres passwords are generated with terraform (see below [how to rotate them](#rotating-passwords)). `GITHUB_CLIENT_SECRET` and `GITHUB_CLIENT_ID` are to be provided. In order to improve security and not require user to handle these on every TF run, we have configured terraform to obtain last value from its own state and re-use that. Providing a new value can be done in usual terraform ways - e.g. using environment variables (with TF_VAR_ prefix), using vars file or inputting them with `-var` switch on command line. TF will then subsequently store new values and keep re-using them. This means that you only need to provide these vars when you are changing/rotating the value.
+There are two types of credentials used with this deployment:
+
+- Terraform-managed credentials, which are generated and stored in the terraform state. These include:
+  - Terraform generates the Concourse admin and PostgreSQL passwords (see [Rotating passwords](#rotating-passwords)). It also generates separate, explicit OAuth client secrets for the web and TSA components: `CONCOURSE_CLIENT_SECRET` and `CONCOURSE_TSA_CLIENT_SECRET`.
+  - The GitHub login application's `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` are supplied when first configuring or rotating them, for example through `TF_VAR_GITHUB_CLIENT_ID` and `TF_VAR_GITHUB_CLIENT_SECRET`. Terraform reuses their previous values from its remote state on later runs. These are separate from the web/TSA client secrets.
+  - Terraform stores these values in its state and generates `.concourse.env`, deployed to `/concourse/.concourse.env` on the VM for Docker Compose.
+- Pipeline credentials, such as GCP service-account keys used by `haproxy-boshrelease`, are maintained separately in the team's Vault. When the pipeline is uploaded with `--load-vars-from vars.yml`, `fly` substitutes those values into the pipeline configuration and Concourse stores that configuration in PostgreSQL. After rotating the GCP keys and updating `ci/vars.yml`, the remaining deployment step is to **re-upload the affected pipeline**.
+
+### Pipeline credentials
+
+GCP service-account keys can be [disabled and re-enabled with `gcloud`](https://cloud.google.com/iam/docs/keys-disable-enable), although the Cloud Console does not offer this option.
+
+To test replacement keys without deleting the old ones: re-upload pipeline with the new key, disable old keys, then run a build that exercises the affected GCP operations.
 
 # Operations
 
